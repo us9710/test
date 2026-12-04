@@ -130,7 +130,8 @@ details.sol summary{cursor:pointer;font-weight:600;color:var(--acc)}
 <script>
 const API = "https://script.google.com/macros/s/AKfycbxPQJMJVGrRsU6W63YpYRAqO1ilaRrBm9HtV2aaqpCex41wIiTy6054kirsslJriDbYvg/exec";
 const BRAND_OF = t => /^P/i.test(t) ? "TOPS" : "TOAS";
-const TEST = ((location.pathname.match(/\/([OP]\d+)\/?/i)||[])[1]||"").toUpperCase();
+const TEST = (m => m ? ({"TOAS-RT":"O","TOPS-RT":"P"}[m[1].toUpperCase()] || m[1].toUpperCase()) + m[2] : "")(location.pathname.match(/\/(TOAS-RT|TOPS-RT|O|P)(\d+)\/?/i));
+const LABEL = TEST ? (TEST[0] === "P" ? "TOPS-RT" : "TOAS-RT") + TEST.slice(1) : "";
 const PV = (location.search.match(/[?&]preview=([^&]+)/)||[])[1]||"";
 const PREVIEW = /[?&]preview\b/.test(location.search);
 const L="ABCD", SEC={scq:'Single correct',mcq:'One or more correct',num:'Numerical'};
@@ -161,7 +162,7 @@ $('go').onclick=()=>{st.name=$('nm').value.trim();st.form=$('fn').value.trim();s
 
 function openTest(){
   $('start').classList.add('hidden');$('bar').classList.remove('hidden');
-  $('who').textContent=st.name+(st.form?" · "+st.form:"");$('tb').textContent='· '+TEST;
+  $('who').textContent=st.name+(st.form?" · "+st.form:"");$('tb').textContent='· '+LABEL;
   const box=$('test');box.classList.remove('hidden');$('foot').classList.remove('hidden');
   let last='';
   box.innerHTML=`<div class="card"><b>Questions</b><div class="pal" id="pal">${Q.map((q,i)=>`<a href="#c${i}" id="p${i}">${i+1}</a>`).join('')}</div></div>`+Q.map((q,i)=>{
@@ -202,7 +203,7 @@ const KINDTIP={'Not attempted':'Left blank.','Wrong option':'Picked an incorrect
 function badge(r){return r==='✓'?'<span class="bdg okb">✓ Correct</span>':r==='½'?'<span class="bdg pb">½ Partly correct</span>':r==='✗'?'<span class="bdg badb">✗ Wrong</span>':'<span class="bdg nab">Not attempted</span>'}
 function showResult(){
   const res=st.result||{score:0,res:[]};
-  $('start').classList.add('hidden');$('bar').classList.remove('hidden');$('who').textContent=st.name||'';$('timer').textContent='Done';$('tb').textContent='· '+TEST;
+  $('start').classList.add('hidden');$('bar').classList.remove('hidden');$('who').textContent=st.name||'';$('timer').textContent='Done';$('tb').textContent='· '+LABEL;
   $('test').classList.add('hidden');$('foot').classList.add('hidden');
   const n=(res.res||[]).length||18, info=res.info||[], RQ=res.review&&res.qs?res.qs:null, A=res.ans||st.ans||{};
   const g=[...Array(n)].map((_,i)=>({i,ty:(info[i]&&info[i].type)||(Q[i]?Q[i].type:(i<6?'scq':i<12?'mcq':'num')),a:A[i]||'',r:res.res[i]||'',m:(res.marks||[])[i]||0,ch:(info[i]&&info[i].ch)||'',lvl:(info[i]&&info[i].lvl)||'',kind:(info[i]&&info[i].kind)||''}));
@@ -213,7 +214,7 @@ function showResult(){
   const when=new Date().toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
   const tagged=res.tagged||{}, reasons=res.reasons||[];
   let h=`<div class="card"><p class="sub" style="margin:0">${st.auto?'Time is up — submitted automatically.':'Submitted. Your teacher has your result.'}</p>
-   <h1>${esc(st.name||'')}</h1><p class="sub pr">${BRAND_OF(TEST)} Maths ${TEST} · report · ${when}</p><div class="big">${res.score}<span style="font-size:20px;color:var(--mute)"> / ${res.max||66}</span></div>
+   <h1>${esc(st.name||'')}</h1><p class="sub pr">${BRAND_OF(TEST)} Maths ${LABEL} · report · ${when}</p><div class="big">${res.score}<span style="font-size:20px;color:var(--mute)"> / ${res.max||66}</span></div>
    <div class="stats"><div class="stat"><div class="ok">${c}</div><div>Correct</div></div><div class="stat"><div>${p}</div><div>Partly correct</div></div><div class="stat"><div class="bad">${w}</div><div>Wrong</div></div><div class="stat"><div class="na">${u}</div><div>Not attempted</div></div></div>
    <table><tr><th>Section</th><th class="r">Correct</th><th class="r">Marks</th></tr>${secs.map(x=>`<tr><td>${SEC[x.t]}</td><td class="r">${x.c}/${x.n}</td><td class="r">${x.m} / ${x.max}</td></tr>`).join('')}</table>
    <div class="btns noprint"><button id="dl">Download report (PDF)</button><button class="ghost" id="rf">Refresh</button></div>
@@ -252,10 +253,10 @@ function boot(){
   const req=PREVIEW?{preview:PV||'x'}:{action:'load',sid:st.sid||('new-'+Math.random().toString(36).slice(2))};
   call(req).then(d=>{
     if(d.closed){closed(d.name);return}
-    if(!d.qs&&!d.submitted){$('tname').textContent=TEST;$('load').innerHTML='The test server has not been updated for this test yet.<br>Teacher: open the Apps Script, paste the new Code.gs, then Deploy &rarr; Manage deployments &rarr; Edit &rarr; New version.';return}
+    if(!d.qs&&!d.submitted){$('tname').textContent=LABEL;$('load').innerHTML='The test server has not been updated for this test yet.<br>Teacher: open the Apps Script, paste the new Code.gs, then Deploy &rarr; Manage deployments &rarr; Edit &rarr; New version.';return}
     if(d.submitted){st.result=d;st.submitted=true;save();Q=[];showResult();return}
     Q=d.qs;DURATION=d.duration||3600;NAME=d.name;ready=true;
-    document.title=BRAND_OF(TEST)+" Maths "+TEST;document.querySelectorAll(".brandname").forEach(e=>e.textContent=BRAND_OF(TEST));$('tname').textContent=TEST;$('mins').textContent=Math.round(DURATION/60);
+    document.title=BRAND_OF(TEST)+" Maths "+LABEL;document.querySelectorAll(".brandname").forEach(e=>e.textContent=BRAND_OF(TEST));$('tname').textContent=LABEL;$('mins').textContent=Math.round(DURATION/60);
     $('load').textContent='';$('go').disabled=$('nm').value.trim().length<2;
     if(PREVIEW){st={sid:'',name:'Preview (not recorded)',form:'',started:Date.now(),ans:{}};openTest();$('foot').classList.add('hidden');return}
     if(st.started){ if(st.submitted) showResult(); else if(left()>0){openTest();push()} else {openTest();submit(true)} }
