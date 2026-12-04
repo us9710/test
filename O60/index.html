@@ -107,10 +107,10 @@ details.sol summary{cursor:pointer;font-weight:600;color:var(--acc)}
   <h1><span class="brandname">TOAS</span> Maths Test · <span id="tname">…</span></h1>
   <p class="sub">JEE Advanced pattern · full syllabus</p>
   <ul class="rules">
-    <li>18 questions in 3 sections, <span id="mins">60</span> minutes. The test submits itself when time is up.</li>
-    <li>Section 1, single correct (Q1–6): +4 if correct, −1 if wrong.</li>
-    <li>Section 2, one or more correct (Q7–12): +4 if all correct options are ticked; +1 for each correct option if no wrong option is ticked; −1 if any wrong option is ticked.</li>
-    <li>Section 3, numerical (Q13–18): +3 if correct, 0 otherwise. Give decimals to 2 places (e.g. 2.58); fractions like 7/3 are also accepted.</li>
+    <li><span id="nq">18</span> questions in 3 sections, <span id="mins">60</span> minutes. The test submits itself when time is up.</li>
+    <li>Section 1, single correct (<span id="r1">Q1–6</span>): +4 if correct, −1 if wrong.</li>
+    <li>Section 2, one or more correct (<span id="r2">Q7–12</span>): +4 if all correct options are ticked; +1 for each correct option if no wrong option is ticked; −1 if any wrong option is ticked.</li>
+    <li>Section 3, numerical (<span id="r3">Q13–18</span>): +3 if correct, 0 otherwise. Give decimals to 2 places (e.g. 2.58); fractions like 7/3 are also accepted.</li>
     <li>Unanswered questions get 0. Your answers save as you go, and you will see your score when you submit.</li>
     <li>After you submit, this page shows the answers, full solutions and the kind of mistake on each question, and lets you download your report.</li>
   </ul>
@@ -256,7 +256,7 @@ function boot(){
     if(!d.qs&&!d.submitted){$('tname').textContent=LABEL;$('load').innerHTML='The test server has not been updated for this test yet.<br>Teacher: open the Apps Script, paste the new Code.gs, then Deploy &rarr; Manage deployments &rarr; Edit &rarr; New version.';return}
     if(d.submitted){st.result=d;st.submitted=true;save();Q=[];showResult();return}
     Q=d.qs;DURATION=d.duration||3600;NAME=d.name;ready=true;
-    document.title=BRAND_OF(TEST)+" Maths "+LABEL;document.querySelectorAll(".brandname").forEach(e=>e.textContent=BRAND_OF(TEST));$('tname').textContent=LABEL;$('mins').textContent=Math.round(DURATION/60);
+    document.title=BRAND_OF(TEST)+" Maths "+LABEL;(function(){const rg=t=>{const ix=Q.map((q,i)=>q.type===t?i+1:0).filter(Boolean);return ix.length?('Q'+ix[0]+(ix.length>1?'–'+ix[ix.length-1]:'')):'none'};$('nq').textContent=Q.length;$('r1').textContent=rg('scq');$('r2').textContent=rg('mcq');$('r3').textContent=rg('num')})();document.querySelectorAll(".brandname").forEach(e=>e.textContent=BRAND_OF(TEST));$('tname').textContent=LABEL;$('mins').textContent=Math.round(DURATION/60);
     $('load').textContent='';$('go').disabled=$('nm').value.trim().length<2;
     if(PREVIEW){st={sid:'',name:'Preview (not recorded)',form:'',started:Date.now(),ans:{}};openTest();$('foot').classList.add('hidden');return}
     if(st.started){ if(st.submitted) showResult(); else if(left()>0){openTest();push()} else {openTest();submit(true)} }
