@@ -59,6 +59,7 @@ td.r{text-align:right}
 .rec{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;user-select:all;overflow-x:auto}
 .qtext mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden}
 @media (max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}.timer{font-size:17px}}
+body{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}@media print{body{display:none!important}}
 </style>
 
 </head><body>
@@ -154,21 +155,15 @@ function submit(auto){
   send();
 }
 function showResult(){
-  const res=st.result||{score:0,res:[]};
   $('start').classList.add('hidden');$('bar').classList.remove('hidden');$('who').textContent=st.name;$('timer').textContent='Done';
   $('test').classList.add('hidden');$('foot').classList.add('hidden');
-  const g=Q.map((q,i)=>({i,t:q.t,a:st.ans[i]||'',r:res.res[i]||'',m:(res.marks||[])[i]||0}));
-  const c=g.filter(x=>x.r==='✓').length,w=g.filter(x=>x.r==='✗').length,p=g.filter(x=>x.r==='½').length,u=g.filter(x=>!x.r).length;
-  const topics=[...new Set(Q.map(q=>q.t))].map(t=>{const rr=g.filter(x=>x.t===t);return {t,c:rr.filter(x=>x.r==='✓').length,n:rr.length,m:rr.reduce((s,x)=>s+x.m,0)}});
   const r=$('res');r.classList.remove('hidden');
-  r.innerHTML=`<div class="card"><p class="sub" style="margin:0">${st.auto?'Time is up — submitted automatically.':'Submitted. Your teacher has your result.'}</p>
-   <h1>${esc(st.name)}</h1><div class="big">${res.score}<span style="font-size:20px;color:var(--mute)"> / ${Q.length*4}</span></div>
-   <div class="stats"><div class="stat"><div class="ok">${c}</div><div>Correct</div></div><div class="stat"><div>${p}</div><div>Partial</div></div><div class="stat"><div class="bad">${w}</div><div>Wrong</div></div><div class="stat"><div class="na">${u}</div><div>Not attempted</div></div></div>
-   <table><tr><th>Topic</th><th class="r">Correct</th><th class="r">Marks</th></tr>${topics.map(x=>`<tr><td>${x.t}</td><td class="r">${x.c}/${x.n}</td><td class="r">${x.m}</td></tr>`).join('')}</table></div>
-   <div class="card"><table><tr><th>Q</th><th>Topic</th><th>Your answer</th><th>Result</th><th class="r">Marks</th></tr>
-   ${g.map(x=>`<tr><td>${x.i+1}</td><td>${x.t}</td><td>${x.a?esc(x.a):'<span class="na">—</span>'}</td><td class="${x.r==='✓'?'ok':x.r==='✗'?'bad':''}">${x.r||'–'}</td><td class="r">${x.m}</td></tr>`).join('')}</table></div>`;
+  r.innerHTML=`<div class="card"><h1>${esc(st.name)}</h1><p class="sub">${st.auto?'Time is up. Your answers were submitted automatically.':'Your answers have been submitted.'} Your teacher will share the result.</p></div>`;
   window.scrollTo(0,0);
 }
+document.addEventListener('contextmenu',e=>e.preventDefault());
+['copy','cut','dragstart'].forEach(ev=>document.addEventListener(ev,e=>{if(!/INPUT|TEXTAREA/.test(e.target.tagName))e.preventDefault()}));
+document.addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase();if((e.ctrlKey||e.metaKey)&&['s','p','u'].includes(k)){e.preventDefault()}});
 function boot(){
   fetch("/test/tests.json?v="+Date.now()).then(r=>r.json()).then(all=>{
     const d=all[TEST]||all["1"];Q=d.qs;DURATION=d.duration;ROUND=d.name;KEY="mi-live-"+TEST+"-"+ROUND;ready=true;
