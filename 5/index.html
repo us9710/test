@@ -64,6 +64,7 @@ td.r{text-align:right}
 .stage i.on{background:var(--acc)}
 .note{background:var(--acc2);border-radius:10px;padding:10px 14px;margin:14px 0 0;color:var(--ink)}
 h2.set{font-size:18px;margin:26px 0 4px}
+body{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}@media print{body{display:none!important}}
 </style>
 </head><body>
 <header class="bar hidden" id="bar"><div class="wrap"><span class="brand">ALLEN · TOPS Maths <span id="tb"></span></span><span class="who" id="who"></span><span class="timer" id="timer">60:00</span></div></header>
@@ -179,19 +180,15 @@ function finish(timeup){
 }
 function showResult(){
   clearInterval(window.__t);clearInterval(window.__hb);
-  const res=st.result||{score:0,stages:[]};
   $('start').classList.add('hidden');$('bar').classList.remove('hidden');$('who').textContent=st.name;$('timer').textContent='Done';
   $('test').classList.add('hidden');$('foot').classList.add('hidden');
-  const rows=[];st.stages.forEach((S,k)=>S.qs.forEach((q,i)=>{const g=(res.stages[k]||{res:[],marks:[]});rows.push({n:k*PER+i+1,k:k+1,t:q.t,a:S.ans[i]||'',r:g.res[i]||'',m:g.marks[i]||0})}));
-  const c=rows.filter(x=>x.r==='✓').length,w=rows.filter(x=>x.r==='✗').length,p=rows.filter(x=>x.r==='½').length,u=rows.filter(x=>!x.r).length;
   const r=$('res');r.classList.remove('hidden');
-  r.innerHTML=`<div class="card"><p class="sub" style="margin:0">${st.auto?'Time is up — submitted automatically.':'Submitted. Your teacher has your result.'}</p>
-   <h1>${esc(st.name)}</h1><div class="big">${res.score}</div>
-   <div class="stats"><div class="stat"><div class="ok">${c}</div><div>Correct</div></div><div class="stat"><div>${p}</div><div>Partial</div></div><div class="stat"><div class="bad">${w}</div><div>Wrong</div></div><div class="stat"><div class="na">${u}</div><div>Not attempted</div></div></div></div>
-   <div class="card"><table><tr><th>Q</th><th>Stage</th><th>Topic</th><th>Your answer</th><th>Result</th><th class="r">Marks</th></tr>
-   ${rows.map(x=>`<tr><td>${x.n}</td><td>${x.k}</td><td>${x.t}</td><td>${x.a?esc(x.a):'<span class="na">—</span>'}</td><td class="${x.r==='✓'?'ok':x.r==='✗'?'bad':''}">${x.r||'–'}</td><td class="r">${x.m}</td></tr>`).join('')}</table></div>`;
+  r.innerHTML=`<div class="card"><h1>${esc(st.name)}</h1><p class="sub">${st.auto?'Time is up. Your answers were submitted automatically.':'Your answers have been submitted.'} Your teacher will share the result.</p></div>`;
   window.scrollTo(0,0);
 }
+document.addEventListener('contextmenu',e=>e.preventDefault());
+['copy','cut','dragstart'].forEach(ev=>document.addEventListener(ev,e=>{if(!/INPUT|TEXTAREA/.test(e.target.tagName))e.preventDefault()}));
+document.addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase();if((e.ctrlKey||e.metaKey)&&['s','p','u'].includes(k)){e.preventDefault()}});
 // teacher preview: ?preview=KEY shows every stage set, records nothing
 function preview(){
   $('start').classList.add('hidden');$('bar').classList.remove('hidden');$('who').textContent='Preview (not recorded)';$('timer').textContent='Preview';$('tb').textContent='· Test '+TEST;
