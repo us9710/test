@@ -77,7 +77,9 @@ body{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-selec
     <li>15 questions in 3 stages of 5 (Easy, then Medium, then Tough), 40 minutes in all. The test submits itself when time is up.</li>
     <li>The questions of each stage depend on how you did in the stage before. Later stages can carry more marks per question.</li>
     <li>Within a stage you can change any answer. Once you finish a stage you cannot go back to it.</li>
-    <li>Numerical questions: type an integer or a fraction like 7/3. Multiple-correct questions: tick every correct option; partial marks if only correct options are ticked, negative marks if any wrong option is ticked.</li>
+    <li>Numerical questions: type an integer or a fraction like 7/3. +4 if correct, 0 otherwise.</li>
+    <li>Multiple-correct questions: tick every correct option. +4 if all correct; +1 for each correct option ticked if no wrong option is ticked; −2 if any wrong option is ticked; 0 if left blank.</li>
+    <li>Each question's marks are multiplied by its level: Easy ×0.5, Medium ×1, Tough ×1.5. Maximum 60.</li>
     <li>Your answers save automatically as you go. Work on paper and keep your camera on.</li>
   </ul>
   <label class="f" for="nm">Your full name</label>
