@@ -96,8 +96,7 @@ const TEST = (location.pathname.match(/\/test\/(\d+)\/?/)||[])[1]||"1";
 const L="ABCD"; let KEY="mi-live";
 function call(p){return fetch(API,{method:"POST",body:JSON.stringify(p)}).then(r=>r.json()).then(j=>{if(j&&j.error)throw new Error(j.error);return j})}
 let st={sid:"",name:"",form:"",started:0,ans:{},submitted:false,result:null};
-let VIEW=false;
-function save(){if(PREVIEW||VIEW)return;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+function save(){if(PREVIEW)return;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.started)st=s}catch(e){}}
 const $=id=>document.getElementById(id);
 function math(el,n=0){if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise([el]).catch(()=>{});else if(n<200)setTimeout(()=>math(el,n+1),150)}
