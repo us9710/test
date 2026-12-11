@@ -30,3 +30,5 @@ Student test pages for online interactions.
 - `O58/` … `O67/index.html`: TOAS revision tests in the JEE Advanced pattern (6 single, 6 multiple, 6 numerical; +4/−1, +4/+1 partial/−1, +3/0; max 66). The questions and keys come from the Apps Script, so none of them are in this repo. A test opens only when it is ticked in the Sheet's "TOAS Control" tab. Teacher preview: add `?preview=<key>`.
 
 - `ML/index.html`: test-cycle mistake log. `?t=<test id>` picks the test, `&n=<name>` pre-fills the name (question numbers and topics only, no question text or answers). Submissions go to the Apps Script (`mode: 'mistakes'`): tab "Mistake Log" in the Sheet, photos in Drive folder "TOAS Mistake Log Photos/<test id>". Teacher preview: add `&preview` (nothing sent).
+
+- Report link: after submitting, an RT page (`O…`, `P…`, `TOAS-RT…`, `TOPS-RT…`) shows the student a link `…/<test>/?r=<session>` that reopens their report (answers, mistakes, solutions, PDF download) on any device. The session id is in the "Session" column of the "TOAS Live" tab, so a teacher can build the link for any past submission. Opening a link never changes that device's own saved attempt.

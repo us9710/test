@@ -134,12 +134,15 @@ const TEST = (m => m ? ({"TOAS-RT":"O","TOPS-RT":"P"}[m[1].toUpperCase()] || m[1
 const LABEL = TEST ? (TEST[0] === "P" ? "TOPS-RT" : "TOAS-RT") + TEST.slice(1) : "";
 const PV = (location.search.match(/[?&]preview=([^&]+)/)||[])[1]||"";
 const PREVIEW = /[?&]preview\b/.test(location.search);
+const RSID = decodeURIComponent((location.search.match(/[?&]r=([^&]+)/)||[])[1]||"");
+const RLINK = sid => location.origin+location.pathname+'?r='+encodeURIComponent(sid);
 const L="ABCD", SEC={scq:'Single correct',mcq:'One or more correct',num:'Numerical'};
 const SECD={scq:'Exactly one option is correct. +4 / −1.',mcq:'One or more options are correct. +4 all, +1 per correct option, −1 if any wrong.',num:'Type the value (2 decimal places if needed). +3 / 0.'};
 let Q=[], DURATION=3600, NAME="", KEY="toas-"+TEST;
 function call(p){return fetch(API,{method:"POST",body:JSON.stringify(Object.assign({mode:'toas',test:TEST},p))}).then(r=>r.json()).then(j=>{if(j&&j.error)throw new Error(j.error);return j})}
 let st={sid:"",name:"",form:"",started:0,ans:{},submitted:false,result:null};
-function save(){if(PREVIEW)return;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+let VIEW=false;
+function save(){if(PREVIEW||VIEW)return;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.started)st=s}catch(e){}}
 const $=id=>document.getElementById(id);
 function math(el,n=0){if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise([el]).catch(()=>{});else if(n<200)setTimeout(()=>math(el,n+1),150)}
@@ -218,6 +221,7 @@ function showResult(){
    <div class="stats"><div class="stat"><div class="ok">${c}</div><div>Correct</div></div><div class="stat"><div>${p}</div><div>Partly correct</div></div><div class="stat"><div class="bad">${w}</div><div>Wrong</div></div><div class="stat"><div class="na">${u}</div><div>Not attempted</div></div></div>
    <table><tr><th>Section</th><th class="r">Correct</th><th class="r">Marks</th></tr>${secs.map(x=>`<tr><td>${SEC[x.t]}</td><td class="r">${x.c}/${x.n}</td><td class="r">${x.m} / ${x.max}</td></tr>`).join('')}</table>
    <div class="btns noprint"><button id="dl">Download report (PDF)</button><button class="ghost" id="rf">Refresh</button></div>
+   ${st.sid?`<div class="noprint" style="margin-top:12px"><label class="f">Your report link: open it on any phone or laptop to see your answers, mistakes and solutions again, or to download the PDF.</label><div class="rec" id="rl">${esc(RLINK(st.sid))}</div><div class="btns" style="margin-top:8px"><button class="ghost" id="cp">Copy link</button><span class="hint" id="cps"></span></div></div>`:''}
    <p class="hint noprint">${RQ?'Answers and solutions are open below. Tag why each question went wrong, save, then download your report.':'Answers and solutions will appear here. Press Refresh if they do not show.'}</p></div>`;
   if(Object.keys(kinds).length) h+=`<div class="card"><h2>Kinds of mistakes</h2><table><tr><th>Mistake</th><th class="r">Questions</th></tr>${Object.keys(kinds).sort((a,b)=>kinds[b]-kinds[a]).map(k=>`<tr><td>${esc(k)}<div class="hint">${KINDTIP[k]||''}</div></td><td class="r">${kinds[k]}</td></tr>`).join('')}</table></div>`;
   if(Object.keys(chs).length) h+=`<div class="card"><h2>Chapter-wise</h2><table><tr><th>Chapter</th><th>Questions</th><th class="r">Marks</th></tr>${Object.keys(chs).sort((a,b)=>chs[a].m/chs[a].max-chs[b].m/chs[b].max).map(k=>{const o=chs[k];return `<tr><td>${esc(k)}</td><td>${o.q.map(x=>`Q${x.i+1} <span class="${x.r==='✓'?'ok':x.r==='✗'?'bad':'na'}">${x.r||'–'}</span>`).join(', ')}</td><td class="r">${o.m} / ${o.max}</td></tr>`}).join('')}</table></div>`;
@@ -237,6 +241,7 @@ function showResult(){
   if(RQ&&g.some(x=>x.r!=='✓')) h+=`<div class="card noprint"><div class="btns" style="margin:0"><button id="sv">Save my mistake notes</button><span class="hint" id="svs"></span></div></div>`;
   const r=$('res');r.classList.remove('hidden');r.innerHTML=h;
   $('dl').onclick=()=>{prep();setTimeout(()=>window.print(),300)};
+  if($('cp'))$('cp').onclick=()=>{const t=RLINK(st.sid);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('cps').textContent='Copied.'}).catch(()=>{$('cps').textContent='Press and hold the link to copy it.'})};
   $('rf').onclick=()=>{$('rf').disabled=true;call({action:'load',sid:st.sid}).then(d=>{if(d.submitted){st.result=d;save();showResult()}}).catch(()=>{$('rf').disabled=false})};
   if($('sv'))$('sv').onclick=()=>{const tags={};g.forEach(x=>{const s=$('why'+x.i);if(s)tags[x.i]={reason:s.value,note:$('note'+x.i).value.trim()}});
     $('sv').disabled=true;$('svs').textContent='Saving…';
@@ -250,6 +255,13 @@ function closed(name){$('tname').textContent=name||TEST;$('load').textContent='T
 function boot(){
   if(!TEST){$('tname').textContent='?';$('load').textContent='Open the link your teacher sent (it ends in /O58, /O59 …).';return}
   load();st.submitting=false;
+  if(RSID&&!PREVIEW&&RSID!==st.sid){VIEW=true;
+    $('tname').textContent=LABEL;$('load').textContent='Opening your report…';$('go').disabled=true;
+    call({action:'load',sid:RSID}).then(d=>{
+      if(d.submitted){st={sid:RSID,name:'',form:'',started:1,ans:d.ans||{},submitted:true,result:d};st.name=d.student||d.studentName||'';Q=[];showResult();return}
+      $('load').textContent='This report is not ready. The test was not submitted from this link.'})
+    .catch(()=>{$('load').textContent='Could not open the report. Check your internet and reload.'});
+    return}
   const req=PREVIEW?{preview:PV||'x'}:{action:'load',sid:st.sid||('new-'+Math.random().toString(36).slice(2))};
   call(req).then(d=>{
     if(d.closed){closed(d.name);return}
