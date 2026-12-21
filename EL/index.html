@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RT error log</title>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'},startup:{typeset:false}};</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg-full.js"></script>
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--ink:#1a1d24;--mute:#646a78;--line:#dfe2ea;--acc:#1f4fa3;--acc2:#e8eefa;--ok:#1d7a46;--okb:#e3f4ea;--bad:#b3261e;--badb:#fbe9ea;--warn:#a15c00;--warnb:#fff1dc}
+@media (prefers-color-scheme:dark){:root{--bg:#12141a;--card:#1b1e26;--ink:#e8eaf0;--mute:#9aa1b1;--line:#2d3240;--acc:#8fb0ff;--acc2:#1f2a44;--ok:#6fd39a;--okb:#16302a;--bad:#ff8a80;--badb:#3a1d22;--warn:#ffb85c;--warnb:#3a2a12;color-scheme:dark}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:120px}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+header{padding:18px 0 6px}.kick{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+h1{font-size:24px;line-height:1.2;margin:4px 0}.sub{color:var(--mute);margin:0}
+.q{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}
+.q.wrong{border-left-color:var(--bad)}.q.left{border-left-color:var(--warn)}.q.right{border-left-color:var(--ok)}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.qn{font-weight:800;font-size:17px}
+.chip{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.stem{margin:8px 0;overflow-x:auto}.opts{margin:4px 0 6px;padding-left:0;list-style:none}.opts li{margin:2px 0;overflow-x:auto}
+.key{font-size:14px;color:var(--mute)}details{margin:6px 0}summary{cursor:pointer;color:var(--acc);font-size:14px}.sol{font-size:15px;overflow-x:auto;padding:6px 0}
+.st{display:flex;gap:6px;margin:8px 0 0}.st button,.rs button{font:inherit;font-size:15px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.st button[aria-pressed=true].r{background:var(--okb);border-color:var(--ok)}.st button[aria-pressed=true].w{background:var(--badb);border-color:var(--bad)}.st button[aria-pressed=true].l{background:var(--warnb);border-color:var(--warn)}
+.why{display:none;margin-top:8px}.q.wrong .why,.q.left .why{display:block}.why p{margin:0 0 6px;font-size:14px;color:var(--mute)}
+.rs{display:flex;flex-wrap:wrap;gap:6px}.rs button[aria-pressed=true]{background:var(--acc2);border-color:var(--acc);font-weight:600}
+textarea,input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin-top:8px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 0}
+.bar .wrap{display:flex;align-items:center;gap:10px}.counts{flex:1;font-size:14px}.send{font:inherit;font-weight:700;padding:11px 22px;border-radius:9px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+.msg{font-size:14px;color:var(--bad);min-height:1em}.done{display:none}.done.show{display:block}.note{background:var(--warnb);padding:8px 10px;border-radius:8px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap" id="form">
+<header><div class="kick" id="kick"></div><h1>Which questions went wrong?</h1>
+<p class="sub">Revise the paper. Mark only the questions you got <b>Wrong</b> or <b>Left</b>, and say why. Answers and solutions are below each question.</p></header>
+<p class="note" id="pv" hidden>Teacher preview: nothing is sent.</p>
+<input type="text" id="name" placeholder="Your full name" autocomplete="name" aria-label="Your name">
+<div id="qs"><p>Loading…</p></div>
+<textarea id="overall" placeholder="Anything else about this test? (optional)"></textarea>
+</div>
+<div class="wrap done" id="done"><header><div class="kick">Sent</div><h1>Thank you, <span id="dn"></span></h1><p class="sub">Utkarsh Sir will see this and send you practice on your weak topics.</p></header><div id="ds"></div></div>
+<div class="bar" id="bar"><div class="wrap"><div class="counts" id="counts"></div><button class="send" id="send" type="button">Send</button></div><div class="wrap"><div class="msg" id="msg" role="status"></div></div></div>
+<script>
+const API="https://script.google.com/macros/s/AKfycbxPQJMJVGrRsU6W63YpYRAqO1ilaRrBm9HtV2aaqpCex41wIiTy6054kirsslJriDbYvg/exec";
+const P=new URLSearchParams(location.search),TID=(P.get('t')||'').toUpperCase(),SID=(P.get('id')||'').toUpperCase(),PREVIEW=P.has('preview');
+const REASONS=['Concept not clear','Wrong approach','Calculation slip','Misread the question','No time','Guessed'];
+const KEY='el-'+TID+'-'+SID,$=s=>document.querySelector(s);let T=null,state={};
+const esc=s=>String(s);
+function save(){try{localStorage.setItem(KEY,JSON.stringify({state,name:$('#name').value,overall:$('#overall').value}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){state=d.state||{};$('#name').value=d.name||'';$('#overall').value=d.overall||''}}catch(e){}}
+function counts(){const v=T.qs.map((_,i)=>state[i]?state[i].s:'right');const n=x=>v.filter(s=>s===x).length;$('#counts').innerHTML=`<b>${n('wrong')}</b> wrong · <b>${n('left')}</b> left`}
+function render(){
+  $('#kick').textContent=T.name;if(PREVIEW)$('#pv').hidden=false;
+  const L='ABCD';
+  $('#qs').innerHTML=T.qs.map((q,i)=>{const s=state[i]=state[i]||{s:'right',r:[],n:''};
+    const opts=(q.o||[]).length?`<ol class="opts">${q.o.map((o,j)=>`<li>(${L[j]}) ${o}</li>`).join('')}</ol>`:'';
+    return `<div class="q ${s.s}" id="q${i}"><div class="top"><span class="qn">Q${i+1}</span><span class="chip">${q.ch||''}</span><span class="chip">${{scq:'Single',mcq:'Multiple',num:'Numerical'}[q.type]||q.type}</span></div>
+    <div class="stem">${q.q}</div>${opts}<div class="key">Answer: <b>${q.key}</b></div>
+    ${q.sol?`<details><summary>Solution</summary><div class="sol">${q.sol}</div></details>`:''}
+    <div class="st"><button type="button" class="r" data-s="right" aria-pressed="${s.s==='right'}">Right</button><button type="button" class="w" data-s="wrong" aria-pressed="${s.s==='wrong'}">Wrong</button><button type="button" class="l" data-s="left" aria-pressed="${s.s==='left'}">Left</button></div>
+    <div class="why"><p>Why? Pick one or more.</p><div class="rs">${REASONS.map(r=>`<button type="button" aria-pressed="${s.r.includes(r)}">${r}</button>`).join('')}</div>
+    <textarea placeholder="One line on what happened (optional)">${s.n.replace(/</g,'&lt;')}</textarea></div></div>`}).join('');
+  T.qs.forEach((q,i)=>{const el=$('#q'+i),s=state[i];
+    el.querySelectorAll('.st button').forEach(b=>b.onclick=()=>{s.s=b.dataset.s;el.className='q '+s.s;el.querySelectorAll('.st button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));counts();save()});
+    el.querySelectorAll('.rs button').forEach(b=>b.onclick=()=>{const r=b.textContent,k=s.r.indexOf(r);k<0?s.r.push(r):s.r.splice(k,1);b.setAttribute('aria-pressed',String(k<0));save()});
+    el.querySelector('textarea').oninput=e=>{s.n=e.target.value;save()}});
+  ['#name','#overall'].forEach(id=>$(id).oninput=save);counts();
+  const go=()=>window.MathJax&&MathJax.typesetPromise?MathJax.typesetPromise([$('#qs')]):setTimeout(go,200);go();
+}
+$('#send').onclick=async()=>{
+  const name=$('#name').value.trim();if(!name){$('#msg').textContent='Write your name.';$('#name').focus();return}
+  const bad=T.qs.map((_,i)=>i).filter(i=>state[i].s!=='right');
+  const miss=bad.filter(i=>!state[i].r.length);
+  if(miss.length){$('#msg').textContent='Pick a reason for '+miss.map(i=>'Q'+(i+1)).join(', ')+'.';$('#q'+miss[0]).scrollIntoView({block:'center'});return}
+  if(!bad.length&&!window.__all){$('#msg').textContent='No wrong or left question marked. Press Send again if all were right.';window.__all=1;return}
+  const entries=bad.map(i=>({q:'Q'+(i+1),status:state[i].s,reasons:state[i].r,note:state[i].n||''}));
+  const b=$('#send');b.disabled=true;$('#msg').textContent='Sending…';
+  try{
+    if(!PREVIEW){const r=await fetch(API,{method:'POST',body:JSON.stringify({mode:'mistakes',test:TID,form:SID.replace(/\D/g,'')||'0',name:(SID?SID+' ':'')+name,entries,overall:$('#overall').value,photos:[]})}).then(r=>r.json());if(!r||r.error)throw new Error(r&&r.error||'no reply')}
+    $('#dn').textContent=name.split(' ')[0];$('#ds').innerHTML=`<p><b>${entries.length}</b> questions logged.</p>`+entries.map(x=>`<div>${x.q}: ${x.status}, ${x.reasons.join(', ')}</div>`).join('');
+    $('#form').style.display='none';$('#bar').style.display='none';$('#done').classList.add('show');scrollTo(0,0);try{localStorage.removeItem(KEY)}catch(e){}
+  }catch(err){$('#msg').textContent='Could not send ('+err.message+'). Check internet and press Send again.';b.disabled=false}
+};
+fetch('papers/'+TID+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{T=d;load();const n=P.get('n');if(n&&!$('#name').value)$('#name').value=n;render()})
+ .catch(()=>{document.body.innerHTML='<div class="wrap"><h1>Link not recognised</h1><p>Ask Utkarsh Sir for the correct link.</p></div>'});
+</script>
+</body>
+</html>
