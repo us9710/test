@@ -45,7 +45,7 @@ const API="https://script.google.com/macros/s/AKfycbxPQJMJVGrRsU6W63YpYRAqO1ilaR
 const P=new URLSearchParams(location.search),TID=(P.get('t')||'').toUpperCase(),SID=(P.get('id')||'').toUpperCase(),PREVIEW=P.has('preview');
 const REASONS=['Concept not clear','Wrong approach','Calculation slip','Misread the question','No time','Guessed'];
 const KEY='el-'+TID+'-'+SID,$=s=>document.querySelector(s);let T=null,state={};
-const esc=s=>String(s);
+const esc=s=>String(s);const QL=i=>'Q'+((T.qs[i]&&T.qs[i].n)||(i+1));
 function save(){try{localStorage.setItem(KEY,JSON.stringify({state,name:$('#name').value,overall:$('#overall').value}))}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){state=d.state||{};$('#name').value=d.name||'';$('#overall').value=d.overall||''}}catch(e){}}
 function counts(){const v=T.qs.map((_,i)=>state[i]?state[i].s:'right');const n=x=>v.filter(s=>s===x).length;$('#counts').innerHTML=`<b>${n('wrong')}</b> wrong · <b>${n('left')}</b> left`}
@@ -54,7 +54,7 @@ function render(){
   const L='ABCD';
   $('#qs').innerHTML=T.qs.map((q,i)=>{const s=state[i]=state[i]||{s:'right',r:[],n:''};
     const opts=(q.o||[]).length?`<ol class="opts">${q.o.map((o,j)=>`<li>(${L[j]}) ${o}</li>`).join('')}</ol>`:'';
-    return `<div class="q ${s.s}" id="q${i}"><div class="top"><span class="qn">Q${i+1}</span><span class="chip">${q.ch||''}</span><span class="chip">${{scq:'Single',mcq:'Multiple',num:'Numerical'}[q.type]||q.type}</span></div>
+    return `<div class="q ${s.s}" id="q${i}"><div class="top"><span class="qn">${QL(i)}</span><span class="chip">${q.ch||''}</span><span class="chip">${{scq:'Single',mcq:'Multiple',num:'Numerical'}[q.type]||q.type}</span></div>
     <div class="stem">${q.q}</div>${opts}<div class="key">Answer: <b>${q.key}</b></div>
     ${q.sol?`<details><summary>Solution</summary><div class="sol">${q.sol}</div></details>`:''}
     <div class="st"><button type="button" class="r" data-s="right" aria-pressed="${s.s==='right'}">Right</button><button type="button" class="w" data-s="wrong" aria-pressed="${s.s==='wrong'}">Wrong</button><button type="button" class="l" data-s="left" aria-pressed="${s.s==='left'}">Left</button></div>
@@ -71,9 +71,9 @@ $('#send').onclick=async()=>{
   const name=$('#name').value.trim();if(!name){$('#msg').textContent='Write your name.';$('#name').focus();return}
   const bad=T.qs.map((_,i)=>i).filter(i=>state[i].s!=='right');
   const miss=bad.filter(i=>!state[i].r.length);
-  if(miss.length){$('#msg').textContent='Pick a reason for '+miss.map(i=>'Q'+(i+1)).join(', ')+'.';$('#q'+miss[0]).scrollIntoView({block:'center'});return}
+  if(miss.length){$('#msg').textContent='Pick a reason for '+miss.map(QL).join(', ')+'.';$('#q'+miss[0]).scrollIntoView({block:'center'});return}
   if(!bad.length&&!window.__all){$('#msg').textContent='No wrong or left question marked. Press Send again if all were right.';window.__all=1;return}
-  const entries=bad.map(i=>({q:'Q'+(i+1),status:state[i].s,reasons:state[i].r,note:state[i].n||''}));
+  const entries=bad.map(i=>({q:QL(i),status:state[i].s,reasons:state[i].r,note:state[i].n||''}));
   const b=$('#send');b.disabled=true;$('#msg').textContent='Sending…';
   try{
     if(!PREVIEW){const r=await fetch(API,{method:'POST',body:JSON.stringify({mode:'mistakes',test:TID,form:SID.replace(/\D/g,'')||'0',name:(SID?SID+' ':'')+name,entries,overall:$('#overall').value,photos:[]})}).then(r=>r.json());if(!r||r.error)throw new Error(r&&r.error||'no reply')}
