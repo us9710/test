@@ -18,6 +18,7 @@ h1{font-size:24px;line-height:1.2;margin:4px 0}.sub{color:var(--mute);margin:0}
 .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.qn{font-weight:800;font-size:17px}
 .chip{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
 .stem{margin:8px 0;overflow-x:auto}.opts{margin:4px 0 6px;padding-left:0;list-style:none}.opts li{margin:2px 0;overflow-x:auto}
+.tw{overflow-x:auto;margin:8px 0}.t{border-collapse:collapse;font-size:15px}.t td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
 .key{font-size:14px;color:var(--mute)}details{margin:6px 0}summary{cursor:pointer;color:var(--acc);font-size:14px}.sol{font-size:15px;overflow-x:auto;padding:6px 0}
 .st{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.st button,.rs button{font:inherit;font-size:15px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .st button[aria-pressed=true].r{background:var(--okb);border-color:var(--ok)}.st button[aria-pressed=true].w{background:var(--badb);border-color:var(--bad)}.st button[aria-pressed=true].l{background:var(--warnb);border-color:var(--warn)}.st button[aria-pressed=true].p{background:var(--acc2);border-color:var(--acc)}
@@ -32,13 +33,15 @@ textarea,input{width:100%;font:inherit;color:var(--ink);background:var(--bg);bor
 <body>
 <div class="wrap" id="form">
 <header><div class="kick" id="kick"></div><h1>Which questions went wrong?</h1>
-<p class="sub">Revise the paper. Mark only the questions you got <b>Wrong</b>, <b>Partial</b> or <b>Left</b>, and say why. Answers and solutions are below each question.</p></header>
+<p class="sub"><span id="lead">Revise the paper.</span> Mark only the questions you got <b>Wrong</b>, <b>Partial</b> or <b>Left</b>, and say why. Answers and solutions are below each question.</p></header>
+<p class="note" id="again" hidden></p>
 <p class="note" id="pv" hidden>Teacher preview: nothing is sent.</p>
 <input type="text" id="name" placeholder="Your full name" autocomplete="name" aria-label="Your name">
 <div id="qs"><p>Loading…</p></div>
 <textarea id="overall" placeholder="Anything else about this test? (optional)"></textarea>
 </div>
-<div class="wrap done" id="done"><header><div class="kick">Sent</div><h1>Thank you, <span id="dn"></span></h1><p class="sub">Utkarsh Sir will see this and send you practice on your weak topics.</p></header><div id="ds"></div></div>
+<div class="wrap done" id="done"><header><div class="kick" id="dk">Sent</div><h1>Thank you, <span id="dn"></span></h1><p class="sub">Utkarsh Sir will see this and send you practice on your weak topics.</p></header><div id="ds"></div>
+<p class="sub">You can open this link again later and change your replies.</p><p><button class="send" id="edit" type="button">Change my replies</button></p></div>
 <div class="bar" id="bar"><div class="wrap"><div class="counts" id="counts"></div><button class="send" id="send" type="button">Send</button></div><div class="wrap"><div class="msg" id="msg" role="status"></div></div></div>
 <script>
 const API="https://script.google.com/macros/s/AKfycbxPQJMJVGrRsU6W63YpYRAqO1ilaRrBm9HtV2aaqpCex41wIiTy6054kirsslJriDbYvg/exec";
@@ -47,11 +50,16 @@ const REASONS=['Concept not clear','Wrong approach','Calculation slip','Misread 
 // Partial: only for multiple-correct questions with 2+ right options (some right options marked, no wrong one)
 const PREASONS=['Not sure, played safe','Didn\'t check it','Concept not clear','Calculation slip','No time'];
 const canPart=q=>q.type==='mcq'&&/^[A-D]{2,4}$/.test(q.key);
-const KEY='el-'+TID+'-'+SID,$=s=>document.querySelector(s);let T=null,state={};
+const KEY='el-'+TID+'-'+SID,$=s=>document.querySelector(s);let T=null,state={},sent=null;
+// sent = {at, bad:{question index: what was sent}} after a Send, kept in this browser. A later Send is an update: the entries carry upd:1, and a
+// question sent as wrong / partial / left before and now Right goes as status "right", so the newest reply always counts.
+const sig=s=>JSON.stringify([s.s,[...s.r].sort(),s.s==='partial'?[...s.m].sort():[],s.n||'']);
 const esc=s=>String(s);const QL=i=>'Q'+((T.qs[i]&&T.qs[i].n)||(i+1));
-function save(){try{localStorage.setItem(KEY,JSON.stringify({state,name:$('#name').value,overall:$('#overall').value}))}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){state=d.state||{};$('#name').value=d.name||'';$('#overall').value=d.overall||''}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({state,sent,name:$('#name').value,overall:$('#overall').value}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){state=d.state||{};sent=d.sent||null;$('#name').value=d.name||'';$('#overall').value=d.overall||''}}catch(e){}}
 function counts(){const v=T.qs.map((_,i)=>state[i]?state[i].s:'right');const n=x=>v.filter(s=>s===x).length;$('#counts').innerHTML=`<b>${n('wrong')}</b> wrong · <b>${n('partial')}</b> partial · <b>${n('left')}</b> left`}
+function banner(){$('#again').hidden=!sent;$('#send').textContent=sent?'Update':'Send';
+  if(sent)$('#again').textContent='You sent this on '+new Date(sent.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+'. Change any reply and press Update.'}
 function whyHTML(q,s){const btn=(t,on,c)=>`<button type="button" class="${c}" data-v="${t}" aria-pressed="${on}">${t}</button>`;
   if(s.s!=='partial')return `<p>Why? Pick one or more.</p><div class="rs">${REASONS.map(r=>btn(r,s.r.includes(r),'why1')).join('')}</div>`;
   return `<p>Which correct option(s) did you leave?</p><div class="rs">${[...q.key].map(k=>btn(k,s.m.includes(k),'miss')).join('')}</div>
@@ -59,11 +67,11 @@ function whyHTML(q,s){const btn=(t,on,c)=>`<button type="button" class="${c}" da
     <p style="margin-top:8px">If you also chose a wrong option, mark it Wrong instead.</p>`}
 function wire(el,q,s){el.querySelectorAll('.whyb button').forEach(b=>b.onclick=()=>{const a=b.classList.contains('miss')?s.m:s.r,v=b.dataset.v,k=a.indexOf(v);k<0?a.push(v):a.splice(k,1);b.setAttribute('aria-pressed',String(k<0));save()})}
 function render(){
-  $('#kick').textContent=T.name;if(PREVIEW)$('#pv').hidden=false;
+  $('#kick').textContent=T.name;if(T.lead)$('#lead').textContent=T.lead;banner();if(PREVIEW)$('#pv').hidden=false;
   const L='ABCD';
   $('#qs').innerHTML=T.qs.map((q,i)=>{const s=state[i]=state[i]||{s:'right',r:[],n:''};s.m=s.m||[];
     const opts=(q.o||[]).length?`<ol class="opts">${q.o.map((o,j)=>`<li>(${L[j]}) ${o}</li>`).join('')}</ol>`:'';
-    return `<div class="q ${s.s}" id="q${i}"><div class="top"><span class="qn">${QL(i)}</span><span class="chip">${q.ch||''}</span><span class="chip">${{scq:'Single',mcq:'Multiple',num:'Numerical'}[q.type]||q.type}</span></div>
+    return `<div class="q ${s.s}" id="q${i}"><div class="top"><span class="qn">${QL(i)}</span>${q.src?`<span class="chip">${q.src.replace(/^O(\d+) /,'RT-$1 ')}</span>`:''}<span class="chip">${q.ch||''}</span><span class="chip">${{scq:'Single',mcq:'Multiple',num:'Numerical'}[q.type]||q.type}</span></div>
     <div class="stem">${q.q}</div>${opts}<div class="key">Answer: <b>${q.key}</b></div>
     ${q.sol?`<details><summary>Solution</summary><div class="sol">${q.sol}</div></details>`:''}
     <div class="st"><button type="button" class="r" data-s="right" aria-pressed="${s.s==='right'}">Right</button><button type="button" class="w" data-s="wrong" aria-pressed="${s.s==='wrong'}">Wrong</button>${canPart(q)?`<button type="button" class="p" data-s="partial" aria-pressed="${s.s==='partial'}">Partial</button>`:''}<button type="button" class="l" data-s="left" aria-pressed="${s.s==='left'}">Left</button></div>
@@ -86,16 +94,21 @@ $('#send').onclick=async()=>{
   if(all.length){$('#msg').textContent='You left every correct option in '+all.map(QL).join(', ')+'. Mark it Left instead.';jump(all[0]);return}
   const miss=bad.filter(i=>!state[i].r.length);
   if(miss.length){$('#msg').textContent='Pick a reason for '+miss.map(QL).join(', ')+'.';jump(miss[0]);return}
-  if(!bad.length&&!window.__all){$('#msg').textContent='No wrong, partial or left question marked. Press Send again if all were right.';window.__all=1;return}
-  const entries=bad.map(i=>{const s=state[i],e={q:QL(i),status:s.s,reasons:s.r,note:s.n||''};
-    if(s.s==='partial'){e.missed=[...s.m].sort().join('');e.note='Left '+[...e.missed].join(', ')+(e.note?'. '+e.note:'')}return e});
+  const back=sent?Object.keys(sent.bad).map(Number).filter(i=>T.qs[i]&&state[i].s==='right'):[];
+  if(sent&&!back.length&&bad.length===Object.keys(sent.bad).length&&bad.every(i=>sent.bad[i]===sig(state[i]))&&$('#overall').value===(sent.overall||'')){$('#msg').textContent='Nothing has changed since you sent it.';return}
+  if(!bad.length&&!sent&&!window.__all){$('#msg').textContent='No wrong, partial or left question marked. Press Send again if all were right.';window.__all=1;return}
+  const tag=(i,e)=>{if(T.qs[i].src)e.src=T.qs[i].src;if(sent)e.upd=1;return e};
+  const entries=bad.map(i=>{const s=state[i],e=tag(i,{q:QL(i),status:s.s,reasons:s.r,note:s.n||''});
+    if(s.s==='partial'){e.missed=[...s.m].sort().join('');e.note='Left '+[...e.missed].join(', ')+(e.note?'. '+e.note:'')}return e}).concat(back.map(i=>tag(i,{q:QL(i),status:'right',reasons:[],note:'changed to Right'})));
   const b=$('#send');b.disabled=true;$('#msg').textContent='Sending…';
   try{
     if(!PREVIEW){const r=await fetch(API,{method:'POST',body:JSON.stringify({mode:'mistakes',test:TID,form:SID.replace(/\D/g,'')||'0',name:(SID?SID+' ':'')+name,entries,overall:$('#overall').value,photos:[]})}).then(r=>r.json());if(!r||r.error)throw new Error(r&&r.error||'no reply')}
-    $('#dn').textContent=name.split(' ')[0];$('#ds').innerHTML=`<p><b>${entries.length}</b> questions logged.</p>`+entries.map(x=>`<div>${x.q}: ${x.status}${x.missed?' (left '+[...x.missed].join(', ')+')':''}, ${x.reasons.join(', ')}</div>`).join('');
-    $('#form').style.display='none';$('#bar').style.display='none';$('#done').classList.add('show');scrollTo(0,0);try{localStorage.removeItem(KEY)}catch(e){}
+    $('#dn').textContent=name.split(' ')[0];$('#dk').textContent=sent?'Updated':'Sent';$('#ds').innerHTML=`<p><b>${bad.length}</b> question${bad.length===1?'':'s'} logged.</p>`+entries.map(x=>`<div>${x.q}: ${x.status}${x.missed?' (left '+[...x.missed].join(', ')+')':''}${x.reasons.length?', '+x.reasons.join(', '):''}</div>`).join('');
+    $('#form').style.display='none';$('#bar').style.display='none';$('#done').classList.add('show');scrollTo(0,0);b.disabled=false;$('#msg').textContent='';
+    sent={at:Date.now(),overall:$('#overall').value,bad:Object.fromEntries(bad.map(i=>[i,sig(state[i])]))};save();banner();
   }catch(err){$('#msg').textContent='Could not send ('+err.message+'). Check internet and press Send again.';b.disabled=false}
 };
+$('#edit').onclick=()=>{$('#done').classList.remove('show');$('#form').style.display='';$('#bar').style.display='';scrollTo(0,0)};
 fetch('papers/'+TID+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{T=d;load();const n=P.get('n');if(n&&!$('#name').value)$('#name').value=n;render()})
  .catch(()=>{document.body.innerHTML='<div class="wrap"><h1>Link not recognised</h1><p>Ask Utkarsh Sir for the correct link.</p></div>'});
 </script>
