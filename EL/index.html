@@ -27,7 +27,8 @@ h1{font-size:24px;line-height:1.2;margin:4px 0}.sub{color:var(--mute);margin:0}
 textarea,input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin-top:8px}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 0}
 .bar .wrap{display:flex;align-items:center;gap:10px}.counts{flex:1;font-size:14px}.send{font:inherit;font-weight:700;padding:11px 22px;border-radius:9px;border:0;background:var(--acc);color:#fff;cursor:pointer}
-.msg{font-size:14px;color:var(--bad);min-height:1em}.done{display:none}.done.show{display:block}.note{background:var(--warnb);padding:8px 10px;border-radius:8px;font-size:14px}
+.ns{display:none;background:var(--warnb);color:var(--warn);border-bottom:2px solid var(--warn);margin:-10px 0 10px;padding:10px 0;font-size:15px;line-height:1.35}.ns.show{display:block}.ns b{display:block;font-size:19px}.ns.err{background:var(--badb);color:var(--bad);border-color:var(--bad)}
+.msg{font-size:14px;color:var(--mute);min-height:1em}.done{display:none}.done.show{display:block}.note{background:var(--warnb);padding:8px 10px;border-radius:8px;font-size:14px}
 </style>
 </head>
 <body>
@@ -42,7 +43,7 @@ textarea,input{width:100%;font:inherit;color:var(--ink);background:var(--bg);bor
 </div>
 <div class="wrap done" id="done"><header><div class="kick" id="dk">Sent</div><h1>Thank you, <span id="dn"></span></h1><p class="sub">Utkarsh Sir will see this and send you practice on your weak topics.</p></header><div id="ds"></div>
 <p class="sub">You can open this link again later and change your replies.</p><p><button class="send" id="edit" type="button">Change my replies</button></p></div>
-<div class="bar" id="bar"><div class="wrap"><div class="counts" id="counts"></div><button class="send" id="send" type="button">Send</button></div><div class="wrap"><div class="msg" id="msg" role="status"></div></div></div>
+<div class="bar" id="bar"><div class="ns" id="ns" role="alert"><div class="wrap" style="display:block"><b id="nsh"></b><span id="nst"></span></div></div><div class="wrap"><div class="counts" id="counts"></div><button class="send" id="send" type="button">Send</button></div><div class="wrap"><div class="msg" id="msg" role="status"></div></div></div>
 <script>
 const API="https://script.google.com/macros/s/AKfycbxPQJMJVGrRsU6W63YpYRAqO1ilaRrBm9HtV2aaqpCex41wIiTy6054kirsslJriDbYvg/exec";
 const P=new URLSearchParams(location.search),TID=(P.get('t')||'').toUpperCase(),SID=(P.get('id')||'').toUpperCase(),PREVIEW=P.has('preview');
@@ -56,7 +57,17 @@ const KEY='el-'+TID+'-'+SID,$=s=>document.querySelector(s);let T=null,state={},s
 // question sent as wrong / partial / left / guess before and now Right goes as status "right", so the newest reply always counts.
 const sig=s=>JSON.stringify([s.s,[...s.r].sort(),s.s==='partial'?[...s.m].sort():[],s.n||'']);
 const esc=s=>String(s);const QL=i=>'Q'+((T.qs[i]&&T.qs[i].n)||(i+1));
-function save(){try{localStorage.setItem(KEY,JSON.stringify({state,sent,name:$('#name').value,overall:$('#overall').value}))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({state,sent,name:$('#name').value,overall:$('#overall').value}))}catch(e){}flag()}
+// Bar above Send: shown while there are replies on this phone that have not reached us; red with the reason when Send stops.
+function same(){const bad=T.qs.map((_,i)=>i).filter(i=>state[i]&&state[i].s!=='right'),ov=$('#overall').value;
+  return sent?bad.length===Object.keys(sent.bad).length&&bad.every(i=>sent.bad[i]===sig(state[i]))&&ov===(sent.overall||''):!bad.length&&!ov.trim()}
+let busy=false;
+function flag(err){if(!T)return;const n=$('#ns'),un=!same(),B=sent?'Update':'Send';if(busy&&!err)return;
+  $('#msg').textContent='';
+  n.className='ns'+(err?' show err':un?' show':'');
+  $('#nsh').textContent=sent?'New changes not sent yet':'Not sent yet';if(err)$('#nsh').textContent='Not sent';
+  $('#nst').textContent=err?err.replace(/press Send/i,'press '+B):'Your answers are only on this phone. Press '+B+' so that Utkarsh Sir gets them.';
+  document.body.style.paddingBottom=($('#bar').offsetHeight+30)+'px'}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){state=d.state||{};sent=d.sent||null;$('#name').value=d.name||'';$('#overall').value=d.overall||''}}catch(e){}}
 function counts(){const v=T.qs.map((_,i)=>state[i]?state[i].s:'right');const n=x=>v.filter(s=>s===x).length;$('#counts').innerHTML=`<b>${n('wrong')}</b> wrong · <b>${n('partial')}</b> partial · <b>${n('left')}</b> left · <b>${n('guess')}</b> tukka`}
 function banner(){$('#again').hidden=!sent;$('#send').textContent=sent?'Update':'Send';
@@ -82,34 +93,37 @@ function render(){
     el.querySelectorAll('.st button').forEach(b=>b.onclick=()=>{if((s.s==='partial')!==(b.dataset.s==='partial')){s.r=[];s.m=[]}s.s=b.dataset.s;el.querySelector('.whyb').innerHTML=whyHTML(q,s);wire(el,q,s);el.className='q '+s.s;el.querySelectorAll('.st button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));counts();save()});
     wire(el,q,s);
     el.querySelector('textarea').oninput=e=>{s.n=e.target.value;save()}});
-  ['#name','#overall'].forEach(id=>$(id).oninput=save);counts();
+  ['#name','#overall'].forEach(id=>$(id).oninput=save);counts();flag();
   const go=()=>window.MathJax&&MathJax.typesetPromise?MathJax.typesetPromise([$('#qs')]):setTimeout(go,200);go();
 }
 $('#send').onclick=async()=>{
-  const name=$('#name').value.trim();if(!name){$('#msg').textContent='Write your name.';$('#name').focus();return}
+  const name=$('#name').value.trim();if(!name){flag('Write your name at the top, then press Send.');$('#name').focus();return}
   const bad=T.qs.map((_,i)=>i).filter(i=>state[i].s!=='right');
   const jump=i=>$('#q'+i).scrollIntoView({block:'center'}),part=bad.filter(i=>state[i].s==='partial');
   const nom=part.filter(i=>!state[i].m.length);
-  if(nom.length){$('#msg').textContent='Tap the correct option you left in '+nom.map(QL).join(', ')+'.';jump(nom[0]);return}
+  if(nom.length){flag('Tap the correct option you left in '+nom.map(QL).join(', ')+', then press Send.');jump(nom[0]);return}
   const all=part.filter(i=>state[i].m.length===T.qs[i].key.length);
-  if(all.length){$('#msg').textContent='You left every correct option in '+all.map(QL).join(', ')+'. Mark it Left instead.';jump(all[0]);return}
+  if(all.length){flag('You left every correct option in '+all.map(QL).join(', ')+'. Mark it Left instead, then press Send.');jump(all[0]);return}
   const miss=bad.filter(i=>state[i].s!=='guess'&&!state[i].r.length);
-  if(miss.length){$('#msg').textContent='Pick a reason for '+miss.map(QL).join(', ')+'.';jump(miss[0]);return}
+  if(miss.length){flag('Pick a reason for '+miss.map(QL).join(', ')+', then press Send.');jump(miss[0]);return}
   const back=sent?Object.keys(sent.bad).map(Number).filter(i=>T.qs[i]&&state[i].s==='right'):[];
-  if(sent&&!back.length&&bad.length===Object.keys(sent.bad).length&&bad.every(i=>sent.bad[i]===sig(state[i]))&&$('#overall').value===(sent.overall||'')){$('#msg').textContent='Nothing has changed since you sent it.';return}
-  if(!bad.length&&!sent&&!window.__all){$('#msg').textContent='No question marked. Press Send again if all were right.';window.__all=1;return}
+  if(sent&&!back.length&&same()){$('#msg').textContent='Nothing has changed since you sent it.';return}
+  if(!bad.length&&!sent&&!window.__all){flag('No question marked. Press Send again if all were right.');window.__all=1;return}
   const tag=(i,e)=>{if(T.qs[i].src)e.src=T.qs[i].src;if(sent)e.upd=1;return e};
   const entries=bad.map(i=>{const s=state[i],e=tag(i,s.s==='guess'?{q:QL(i),status:'guess',reasons:['Guessed'],note:'right, but a guess'}:{q:QL(i),status:s.s,reasons:s.r,note:s.n||''});
     if(s.s==='partial'){e.missed=[...s.m].sort().join('');e.note='Left '+[...e.missed].join(', ')+(e.note?'. '+e.note:'')}return e}).concat(back.map(i=>tag(i,{q:QL(i),status:'right',reasons:[],note:'changed to Right'})));
-  const b=$('#send');b.disabled=true;$('#msg').textContent='Sending…';
+  const snap={overall:$('#overall').value,bad:Object.fromEntries(bad.map(i=>[i,sig(state[i])]))}; // what goes now; edits made while sending stay unsent
+  const b=$('#send');b.disabled=true;busy=true;$('#ns').className='ns show';$('#nsh').textContent='Sending…';$('#nst').textContent='Keep this page open.';$('#msg').textContent='';
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
   try{
-    if(!PREVIEW){const r=await fetch(API,{method:'POST',body:JSON.stringify({mode:'mistakes',test:TID,form:SID.replace(/\D/g,'')||'0',name:(SID?SID+' ':'')+name,entries,overall:$('#overall').value,photos:[]})}).then(r=>r.json());if(!r||r.error)throw new Error(r&&r.error||'no reply')}
+    if(!PREVIEW){const r=await fetch(API,{method:'POST',signal:ac.signal,body:JSON.stringify({mode:'mistakes',test:TID,form:SID.replace(/\D/g,'')||'0',name:(SID?SID+' ':'')+name,entries,overall:$('#overall').value,photos:[]})}).then(r=>r.json());if(!r||r.error)throw new Error(r&&r.error||'no reply')}
     $('#dn').textContent=name.split(' ')[0];$('#dk').textContent=sent?'Updated':'Sent';$('#ds').innerHTML=`<p><b>${bad.length}</b> question${bad.length===1?'':'s'} logged.</p>`+entries.map(x=>`<div>${x.q}: ${x.status==='guess'?'tukka (right, but a guess)':x.status}${x.missed?' (left '+[...x.missed].join(', ')+')':''}${x.reasons.length&&x.status!=='guess'?', '+x.reasons.join(', '):''}</div>`).join('');
     $('#form').style.display='none';$('#bar').style.display='none';$('#done').classList.add('show');scrollTo(0,0);b.disabled=false;$('#msg').textContent='';
-    sent={at:Date.now(),overall:$('#overall').value,bad:Object.fromEntries(bad.map(i=>[i,sig(state[i])]))};save();banner();
-  }catch(err){$('#msg').textContent='Could not send ('+err.message+'). Check internet and press Send again.';b.disabled=false}
+    busy=false;sent={at:Date.now(),...snap};save();banner();
+  }catch(err){busy=false;flag('Your answers are saved on this phone. Check your internet and press Send again. ('+(err.name==='AbortError'?'no reply':err.message)+')');b.disabled=false}
+  clearTimeout(tm);
 };
-$('#edit').onclick=()=>{$('#done').classList.remove('show');$('#form').style.display='';$('#bar').style.display='';scrollTo(0,0)};
+$('#edit').onclick=()=>{$('#done').classList.remove('show');$('#form').style.display='';$('#bar').style.display='';flag();scrollTo(0,0)};
 fetch('papers/'+TID+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{T=d;load();const n=P.get('n');if(n&&!$('#name').value)$('#name').value=n;render()})
  .catch(()=>{document.body.innerHTML='<div class="wrap"><h1>Link not recognised</h1><p>Ask Utkarsh Sir for the correct link.</p></div>'});
 </script>
