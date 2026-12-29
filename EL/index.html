@@ -19,7 +19,7 @@ h1{font-size:24px;line-height:1.2;margin:4px 0}.sub{color:var(--mute);margin:0}
 .chip{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
 .stem{margin:8px 0;overflow-x:auto}.opts{margin:4px 0 6px;padding-left:0;list-style:none}.opts li{margin:2px 0;overflow-x:auto}
 .tw{overflow-x:auto;margin:8px 0}.t{border-collapse:collapse;font-size:15px}.t td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
-.key{font-size:14px;color:var(--mute)}details{margin:6px 0}summary{cursor:pointer;color:var(--acc);font-size:14px}.sol{font-size:15px;overflow-x:auto;padding:6px 0}
+.key{padding-top:6px}details{margin:6px 0}summary{cursor:pointer;color:var(--acc);font-size:14px}.sol{font-size:15px;overflow-x:auto;padding:6px 0}
 .st{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.st button,.rs button{font:inherit;font-size:15px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .st button[aria-pressed=true].r{background:var(--okb);border-color:var(--ok)}.st button[aria-pressed=true].w{background:var(--badb);border-color:var(--bad)}.st button[aria-pressed=true].l{background:var(--warnb);border-color:var(--warn)}.st button[aria-pressed=true].p{background:var(--acc2);border-color:var(--acc)}
 .why{display:none;margin-top:8px}.q.wrong .why,.q.left .why,.q.partial .why{display:block}.why p{margin:0 0 6px;font-size:14px;color:var(--mute)}
@@ -33,7 +33,7 @@ textarea,input{width:100%;font:inherit;color:var(--ink);background:var(--bg);bor
 <body>
 <div class="wrap" id="form">
 <header><div class="kick" id="kick"></div><h1>Which questions went wrong?</h1>
-<p class="sub"><span id="lead">Revise the paper.</span> Mark only the questions you got <b>Wrong</b>, <b>Partial</b> or <b>Left</b>, and say why. Answers and solutions are below each question.</p></header>
+<p class="sub"><span id="lead">Revise the paper.</span> Mark only the questions you got <b>Wrong</b>, <b>Partial</b> or <b>Left</b>, and say why. Tap <b>Answer and solution</b> below a question to check it.</p></header>
 <p class="note" id="again" hidden></p>
 <p class="note" id="pv" hidden>Teacher preview: nothing is sent.</p>
 <input type="text" id="name" placeholder="Your full name" autocomplete="name" aria-label="Your name">
@@ -72,8 +72,8 @@ function render(){
   $('#qs').innerHTML=T.qs.map((q,i)=>{const s=state[i]=state[i]||{s:'right',r:[],n:''};s.m=s.m||[];
     const opts=(q.o||[]).length?`<ol class="opts">${q.o.map((o,j)=>`<li>(${L[j]}) ${o}</li>`).join('')}</ol>`:'';
     return `<div class="q ${s.s}" id="q${i}"><div class="top"><span class="qn">${QL(i)}</span>${q.src?`<span class="chip">${q.src.replace(/^O(\d+) /,'RT-$1 ')}</span>`:''}<span class="chip">${q.ch||''}</span><span class="chip">${{scq:'Single',mcq:'Multiple',num:'Numerical'}[q.type]||q.type}</span></div>
-    <div class="stem">${q.q}</div>${opts}<div class="key">Answer: <b>${q.key}</b></div>
-    ${q.sol?`<details><summary>Solution</summary><div class="sol">${q.sol}</div></details>`:''}
+    <div class="stem">${q.q}</div>${opts}
+    <details><summary>Answer and solution</summary><div class="key">Answer: <b>${q.key}</b></div>${q.sol?`<div class="sol">${q.sol}</div>`:''}</details>
     <div class="st"><button type="button" class="r" data-s="right" aria-pressed="${s.s==='right'}">Right</button><button type="button" class="w" data-s="wrong" aria-pressed="${s.s==='wrong'}">Wrong</button>${canPart(q)?`<button type="button" class="p" data-s="partial" aria-pressed="${s.s==='partial'}">Partial</button>`:''}<button type="button" class="l" data-s="left" aria-pressed="${s.s==='left'}">Left</button></div>
     <div class="why"><div class="whyb">${whyHTML(q,s)}</div>
     <textarea placeholder="One line on what happened (optional)">${s.n.replace(/</g,'&lt;')}</textarea></div></div>`}).join('');
