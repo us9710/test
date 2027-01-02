@@ -47,7 +47,7 @@ textarea,input{width:100%;font:inherit;color:var(--ink);background:var(--bg);bor
 <script>
 const API="https://script.google.com/macros/s/AKfycbxPQJMJVGrRsU6W63YpYRAqO1ilaRrBm9HtV2aaqpCex41wIiTy6054kirsslJriDbYvg/exec";
 const P=new URLSearchParams(location.search),TID=(P.get('t')||'').toUpperCase(),SID=(P.get('id')||'').toUpperCase(),PREVIEW=P.has('preview');
-const REASONS=['Concept not clear','Wrong approach','Calculation slip','Misread the question','No time','Guessed'];
+const REASONS=['Concept not clear','Wrong approach','Calculation slip','Misread the question','Oversight','Forgot the result','No time','Guessed'];
 // Partial: only for multiple-correct questions with 2+ right options (some right options marked, no wrong one)
 const PREASONS=['Not sure, played safe','Didn\'t check it','Concept not clear','Calculation slip','No time'];
 const canPart=q=>q.type==='mcq'&&/^[A-D]{2,4}$/.test(q.key);
